@@ -95,3 +95,8 @@ pnpm test
 
 The in-`workerd` suite runs both real engines in one Durable Object and asserts
 they do not interfere.
+
+## License
+
+MIT. The two engines are MIT licensed; the patches and packaging live in
+`../duck-do` and `../relate-do`.
