@@ -1,0 +1,18 @@
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "durelate-compose-test",
+  "main": "src/worker.ts",
+  "compatibility_date": "2026-11-02",
+  "rules": [
+    { "type": "CompiledWasm", "globs": ["**/*.wasm"], "fallthrough": false },
+    { "type": "Data", "globs": ["**/*.data"], "fallthrough": false }
+  ],
+  "durable_objects": {
+    "bindings": [{ "name": "GRAPH", "class_name": "GraphObject" }]
+  },
+  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["GraphObject"] }],
+  "vars": {
+    "ADMIN_TOKEN": "test-token",
+    "MAX_ROWS": "100"
+  }
+}

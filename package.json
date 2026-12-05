@@ -1,0 +1,27 @@
+{
+  "name": "durelate-compose",
+  "version": "1.0.0",
+  "description": "A graph Durable Object that hosts Relate (Cypher) and DuckDB (SQL), built from duck-do and relate-do",
+  "private": true,
+  "type": "module",
+  "license": "MIT",
+  "scripts": {
+    "dev": "wrangler dev",
+    "deploy": "bash scripts/deploy.sh",
+    "proof": "node examples/proof.mjs",
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run --config vitest.config.ts"
+  },
+  "dependencies": {
+    "apache-arrow": "^21.2.0",
+    "duck-do": "file:../duck-do",
+    "relate-do": "file:../relate-do"
+  },
+  "devDependencies": {
+    "@cloudflare/vitest-plugin": "^1.10.2",
+    "@cloudflare/workers-types": "^5.20261129.1",
+    "typescript": "^7.0.2",
+    "vitest": "^4.1.12",
+    "wrangler": "^4.169.1"
+  }
+}

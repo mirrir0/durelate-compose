@@ -1,0 +1,19 @@
+{
+  // One Worker, one Durable Object class, one object per graph.
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "durelate-compose",
+  "main": "src/worker.ts",
+  "compatibility_date": "2026-11-02",
+  "compatibility_flags": ["nodejs_compat"],
+  "rules": [
+    { "type": "CompiledWasm", "globs": ["**/*.wasm"], "fallthrough": false },
+    { "type": "Data", "globs": ["**/*.data"], "fallthrough": false }
+  ],
+  "durable_objects": {
+    "bindings": [{ "name": "GRAPH", "class_name": "GraphObject" }]
+  },
+  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["GraphObject"] }],
+  "vars": {
+    "MAX_ROWS": "1000"
+  }
+}
