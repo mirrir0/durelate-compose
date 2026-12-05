@@ -88,7 +88,9 @@ Routes on the object:
 |---|---|---|
 | `POST /cypher` | Relate | `{ script, params? }` → envelopes |
 | `POST /sql` | DuckDB | `{ sql, async? }` → `{ columns, rows }` |
-| `POST /quack` | DuckDB | the quack protocol |
+| `POST /quack` | DuckDB | the quack protocol (a JSPI export) |
+| `POST /query` | Relate | the `relate` extension's wire: `{ cypher, accessMode? }` |
+| `POST /sql/batch` | DuckDB | several statements on one connection |
 | `GET /token` | DuckDB | quack address + token |
 | `POST /checkpoint` | both | fold the Relate WAL, persist DuckDB |
 | `GET /health` | — | liveness |
@@ -119,6 +121,13 @@ The Worker adds `/g/<graph>` and checks `ADMIN_TOKEN` on everything except
 - **The local DuckDB must be 2.0.1.** quack's wire format is versioned; a 1.5.x
   CLI installs quack and then fails to deserialize. `--connect` falls back to a
   2.0.1 Python client.
+- **A quack statement can reach the network.** The quack handler is a JSPI
+  export (`duck-do` patch `0020`), so a remote DuckDB running
+  `cypher(url, …)` can suspend on the fetch. The host awaits
+  `quackHandleAsync`; there is no synchronous handle.
+- **The `relate` extension's wire is `/g/<graph>/query`.** `cypher(url, …)`
+  posts `{ cypher, accessMode }` there with a bearer token; the host runs it on
+  the graph's Relate engine.
 - **`/quack` is public.** That is deliberate: the quack token is checked inside
   the protocol. Do not put `ADMIN_TOKEN` in front of it.
 - **A quack write is persisted on an alarm.** DuckDB's image is checkpointed

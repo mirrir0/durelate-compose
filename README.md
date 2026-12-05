@@ -41,6 +41,8 @@ prints the local attach command; `--connect` tries a local DuckDB 2.0.1.
 |---|---|---|
 | `POST /g/<graph>/cypher` | admin | `{ script, params? }` → Relate envelopes |
 | `POST /g/<graph>/sql` | admin | `{ sql, async? }` → `{ columns, rows }` |
+| `POST /g/<graph>/sql/batch` | admin | `{ statements, async? }` — several statements on one connection |
+| `POST /g/<graph>/query` | admin | the `relate` extension's wire: `{ cypher, accessMode? }` |
 | `GET /g/<graph>/token` | admin | the quack address and token |
 | `POST /g/<graph>/quack` | quack token | the quack protocol |
 | `POST /g/<graph>/checkpoint` | admin | fold the Relate WAL and persist DuckDB |
@@ -62,6 +64,31 @@ GraphObject (Durable Object, SQLite-backed)
 Relate's store is files in SQLite; DuckDB's is a chunked image in KV. They share
 the object's storage and its single thread, not its tables. `/quack` is the
 DuckDB side's protocol; `/cypher` is the Relate side's.
+
+## Cypher via quack
+
+The cross-engine proof: a local DuckDB, over quack, makes the **remote DuckDB**
+write Cypher.
+
+```sh
+node examples/cypher-via-quack.mjs http://localhost:8788 dev-token --connect
+```
+
+What happens:
+
+```
+local duckdb ──quack──▶ remote DuckDB (graph "analyst")
+                           └─ cypher('…/g/social', 'MERGE …', 'read_write')
+                                └─ POST /g/social/query ──▶ remote Relate
+```
+
+The script creates a relate secret and two views on the `analyst` DuckDB graph,
+deletes the target node, then the local duck scans `remote.cypher_add`. The
+remote DuckDB runs `cypher(…, 'read_write')`, posts to `/g/social/query`, and
+Relate writes the node. The script verifies it is back on `social`.
+
+This is why `duck-do`'s `0020` patch exists: the quack handler is a JSPI export,
+so a quack statement can itself suspend on the `fetch` that `cypher()` makes.
 
 ## Deploy
 

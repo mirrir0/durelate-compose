@@ -81,8 +81,12 @@ export class GraphObject extends DurableObject<Env> {
           return json({ ok: true });
         case "/cypher":
           return await this.#cypher(request);
+        case "/query":
+          return await this.#relateQuery(request);
         case "/sql":
           return await this.#sql(request);
+        case "/sql/batch":
+          return await this.#sqlBatch(request);
         case "/quack":
           return await this.#quack(request);
         case "/token":
@@ -106,6 +110,27 @@ export class GraphObject extends DurableObject<Env> {
     return json({ results: envelopes.map(parseEnvelope) });
   }
 
+  /**
+   * The Relate wire the `relate` extension posts to.
+   *
+   * `cypher('http://host/g/<graph>', statement)` becomes
+   * `POST /g/<graph>/query` with `{ cypher, accessMode }` and a bearer token.
+   * The extension reads the engine's envelope straight from the body.
+   */
+  async #relateQuery(request: Request): Promise<Response> {
+    if (request.method !== "POST") return json({ error: "use POST" }, 405);
+    const body = (await request.json()) as { cypher?: string; accessMode?: string };
+    if (typeof body.cypher !== "string") return json({ error: "`cypher` is required" }, 400);
+    const db = await this.#relateDb();
+    const readOnly = body.accessMode === "READ";
+    db.set_access_mode(readOnly);
+    try {
+      return json(parseEnvelope(db.execute(body.cypher, null)));
+    } finally {
+      db.set_access_mode(false);
+    }
+  }
+
   async #sql(request: Request): Promise<Response> {
     if (request.method !== "POST") return json({ error: "use POST" }, 405);
     const body = (await request.json()) as { sql?: string; async?: boolean };
@@ -126,12 +151,30 @@ export class GraphObject extends DurableObject<Env> {
     }
   }
 
+  /** Several statements on one connection, so a secret and a view can be made together. */
+  async #sqlBatch(request: Request): Promise<Response> {
+    if (request.method !== "POST") return json({ error: "use POST" }, 405);
+    const body = (await request.json()) as { statements?: string[]; async?: boolean };
+    if (!Array.isArray(body.statements) || body.statements.some((s) => typeof s !== "string")) {
+      return json({ error: "`statements` must be an array of strings" }, 400);
+    }
+    const store = await this.#duckStore();
+    const maxRows = Number(this.env.MAX_ROWS ?? DEFAULT_MAX_ROWS) || DEFAULT_MAX_ROWS;
+    const results = [];
+    for (const statement of body.statements) {
+      const ipc = body.async ? await store.queryAsync(statement) : store.query(statement);
+      results.push(decode(ipc, maxRows));
+    }
+    const persisted = await store.persist();
+    return json({ results, persisted });
+  }
+
   async #quack(request: Request): Promise<Response> {
     if (request.method !== "POST") return json({ error: "use POST" }, 405);
     const store = await this.#duckStore();
     const body = new Uint8Array(await request.arrayBuffer());
     const peer = request.headers.get("x-peer") ?? "unknown";
-    const response = store.quackHandle(body, peer);
+    const response = await store.quackHandleAsync(body, peer);
     this.#schedulePersist();
     return new Response(response, {
       status: 200,

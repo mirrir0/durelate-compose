@@ -68,6 +68,29 @@ describe("graph", () => {
     expect(await response.json()).toEqual({ ok: true, persisted: true });
   });
 
+  it("runs several statements on one connection", async () => {
+    const response = await post("/sql/batch", {
+      statements: ["SELECT 1 AS a", "SELECT 2 AS b"],
+    });
+    expect(response.status).toBe(200);
+    const body = (await response.json()) as { results: Array<{ rows: unknown[] }> };
+    expect(body.results.map((r) => r.rows)).toEqual([[[1]], [[2]]]);
+  });
+
+  it("speaks the relate extension's wire at /query", async () => {
+    const read = await post("/query", { cypher: "RETURN 1 AS n" });
+    expect(read.status).toBe(200);
+    const envelope = (await read.json()) as { rows: unknown[]; error: string | null };
+    expect(envelope.error).toBeNull();
+    expect(envelope.rows).toEqual([{ n: 1 }]);
+
+    // A statement error rides the envelope, not the status: that is what the
+    // extension checks before it reports a Cypher error as an empty result.
+    const bad = await post("/query", { cypher: "MATCH (" });
+    expect(bad.status).toBe(200);
+    expect(((await bad.json()) as { error: string | null }).error).toBeTruthy();
+  });
+
   it("requires the admin token for the host routes", async () => {
     const response = await SELF.fetch("https://durelate.test/g/test/sql", {
       method: "POST",
